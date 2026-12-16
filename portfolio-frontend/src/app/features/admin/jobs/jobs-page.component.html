@@ -15,8 +15,19 @@
     <h2 class="text-base font-semibold">Analizar una oferta</h2>
     <div>
       <label class="label" for="job-description">Texto de la oferta</label>
-      <textarea id="job-description" class="input" rows="9" formControlName="description" [attr.maxlength]="maxLength"
-        placeholder="Copia la oferta completa: puesto, empresa, requisitos, modalidad, salario…"></textarea>
+      <textarea id="job-description" class="input" rows="9" formControlName="description" [attr.maxlength]="maxLength" (input)="onDescriptionInput()"
+        placeholder="Pega aquí el TEXTO de la oferta (no el enlace): puesto, empresa, requisitos, modalidad, salario…"></textarea>
+      @if (pastedLink()) {
+        <div class="mt-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900" role="status" data-testid="job-link-hint">
+          <p class="font-medium">Ese es el enlace: lo he pasado a su campo. Ahora falta el texto de la oferta.</p>
+          <ol class="mt-1 list-decimal space-y-0.5 pl-5">
+            <li>Abre la oferta en LinkedIn (o en la web donde esté).</li>
+            <li>Selecciona el texto desde el título del puesto hasta el final de la descripción y cópialo (⌘C / Ctrl+C).</li>
+            <li>Pégalo en este cuadro.</li>
+          </ol>
+          <p class="mt-1 text-xs text-sky-800">El servidor no abre el enlace: LinkedIn exige iniciar sesión y prohíbe que un programa lea sus páginas.</p>
+        </div>
+      }
       <div class="mt-1 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
         @if (form.controls.description.touched && form.controls.description.invalid) {
           <p class="field-error">Pega la oferta completa (al menos {{ minLength }} caracteres).</p>
@@ -28,7 +39,8 @@
     </div>
     <div>
       <label class="label" for="job-url">Enlace a la oferta <span class="font-normal text-slate-500">(opcional)</span></label>
-      <input id="job-url" class="input" type="url" inputmode="url" formControlName="sourceUrl" placeholder="https://www.linkedin.com/jobs/view/…" />
+      <input id="job-url" class="input" type="url" inputmode="url" formControlName="sourceUrl" (blur)="tidyUrl()" placeholder="https://www.linkedin.com/jobs/view/…" />
+      <p class="mt-1 text-xs text-slate-500">Solo se guarda para volver a la oferta con «Abrir oferta»; no se lee.</p>
       @if (form.controls.sourceUrl.touched && form.controls.sourceUrl.invalid) {
         <p class="field-error">Debe ser una dirección http o https.</p>
       }

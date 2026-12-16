@@ -13,6 +13,25 @@ export const MIN_OFFER_LENGTH = 80;
 export const MAX_OFFER_LENGTH = 20_000;
 const HTTP_URL = /^https?:\/\/[^\s/]+\.[^\s]+$/i;
 
+/**
+ * El enlace de una oferta de LinkedIn en su forma corta. Los de una búsqueda llevan la oferta en
+ * `currentJobId` y cientos de caracteres de seguimiento; los de la oferta, en `/jobs/view/<id>`.
+ * Cualquier otro enlace se deja tal cual.
+ */
+export function canonicalJobUrl(raw: string): string {
+  const value = raw.trim();
+  try {
+    const url = new URL(value);
+    if (!/(^|\.)linkedin\.com$/i.test(url.hostname)) {
+      return value;
+    }
+    const id = url.searchParams.get('currentJobId') ?? /\/jobs\/view\/(?:[^/]*-)?(\d+)/.exec(url.pathname)?.[1];
+    return id && /^\d+$/.test(id) ? `https://www.linkedin.com/jobs/view/${id}/` : value;
+  } catch {
+    return value;
+  }
+}
+
 export const VERDICT_LABEL: Record<JobFitVerdict, string> = {
   STRONG: 'Encaje alto',
   GOOD: 'Buen encaje',
@@ -77,6 +96,8 @@ export class JobsPageComponent implements OnInit {
   readonly openId = signal<string | null>(null);
   readonly confirmingDelete = signal<string | null>(null);
   readonly deleting = signal<string | null>(null);
+  /** Se pegó un enlace donde va el texto: se pasa a su campo y se explica cómo copiar la oferta. */
+  readonly pastedLink = signal(false);
   /** Las mejores primero; a igual puntuación, la más reciente. */
   readonly sorted = computed(() =>
     [...this.offers()].sort((a, b) => b.fit.score - a.fit.score || b.createdAt.localeCompare(a.createdAt)),
@@ -86,7 +107,25 @@ export class JobsPageComponent implements OnInit {
     this.load();
   }
 
+  /** Un enlace pegado en el cuadro del texto no se puede analizar: va al campo del enlace. */
+  onDescriptionInput(): void {
+    const value = this.form.controls.description.value.trim();
+    if (HTTP_URL.test(value) && !/\s/.test(value)) {
+      this.form.controls.sourceUrl.setValue(canonicalJobUrl(value));
+      this.form.controls.description.setValue('');
+      this.pastedLink.set(true);
+    }
+  }
+
+  tidyUrl(): void {
+    const control = this.form.controls.sourceUrl;
+    if (control.value.trim()) {
+      control.setValue(canonicalJobUrl(control.value));
+    }
+  }
+
   submit(): void {
+    this.tidyUrl();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -100,6 +139,7 @@ export class JobsPageComponent implements OnInit {
       .subscribe({
         next: (offer) => {
           this.form.reset();
+          this.pastedLink.set(false);
           this.offers.update((offers) => [offer, ...offers]);
           this.openId.set(offer.id);
         },

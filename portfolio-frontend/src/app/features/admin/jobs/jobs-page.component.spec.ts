@@ -6,7 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { provideApi } from '../../../core/api';
 import { MOCK_LATENCY_MS, mockApiInterceptor, resetMockApi } from '../../../core/mock/mock-api.interceptor';
 import { analyse, verdict } from '../../../core/mock/mock-jobs';
-import { JobsPageComponent } from './jobs-page.component';
+import { JobsPageComponent, canonicalJobUrl } from './jobs-page.component';
 
 const OFFER = `Senior Backend Engineer (100 % remoto)
 Buscamos experiencia con Java, Spring Boot, Apigee y Kafka, despliegue en Kubernetes sobre AWS o GCP
@@ -54,7 +54,7 @@ describe('copiloto de empleo (administración)', () => {
     expect(card.textContent).toContain('Senior Backend Engineer');
     expect(card.textContent).toContain('Remoto');
     expect(element.querySelector('[data-testid="job-detail"]')!.textContent).toContain('Apigee');
-    const link = card.querySelector<HTMLAnchorElement>('a[href="https://www.linkedin.com/jobs/view/123"]')!;
+    const link = card.querySelector<HTMLAnchorElement>('a[href="https://www.linkedin.com/jobs/view/123/"]')!;
     expect(link.target).toBe('_blank');
     expect(link.rel).toContain('noopener');
     // El formulario queda listo para la siguiente.
@@ -90,6 +90,18 @@ describe('copiloto de empleo (administración)', () => {
     expect(element.querySelectorAll('[data-job]').length).toBe(1);
   }));
 
+  it('un enlace pegado donde va el texto pasa a su campo, acortado, y explica cómo copiar la oferta', fakeAsync(() => {
+    const { fixture, element } = open();
+    const description = element.querySelector<HTMLTextAreaElement>('#job-description')!;
+    description.value = 'https://www.linkedin.com/jobs/search-results/?currentJobId=4500792686&eBP=CwEAAAGi&refId=9QsR';
+    description.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(element.querySelector<HTMLInputElement>('#job-url')!.value).toBe('https://www.linkedin.com/jobs/view/4500792686/');
+    expect(description.value).toBe('');
+    expect(element.querySelector('[data-testid="job-link-hint"]')!.textContent).toContain('falta el texto de la oferta');
+  }));
+
   it('pide confirmación antes de borrar', fakeAsync(() => {
     const { fixture, element } = open();
     analyseOffer(fixture, OFFER);
@@ -114,5 +126,17 @@ describe('evaluación simulada del modo demo', () => {
     const offer = analyse('x', OFFER);
     expect(offer.fit.summary).toContain('sin IA');
     expect(offer.requirements).toContain('Apigee');
+  });
+});
+
+describe('enlace de la oferta', () => {
+  it('deja el enlace corto de LinkedIn y respeta los demás', () => {
+    expect(canonicalJobUrl('https://www.linkedin.com/jobs/search-results/?currentJobId=4500792686&eBP=x&trackingId=y'))
+      .toBe('https://www.linkedin.com/jobs/view/4500792686/');
+    expect(canonicalJobUrl('https://www.linkedin.com/jobs/view/senior-backend-engineer-at-acme-4500792686/?trk=abc'))
+      .toBe('https://www.linkedin.com/jobs/view/4500792686/');
+    expect(canonicalJobUrl('https://empleos.ejemplo.com/oferta/77?ref=x')).toBe('https://empleos.ejemplo.com/oferta/77?ref=x');
+    expect(canonicalJobUrl('https://www.linkedin.com/feed/')).toBe('https://www.linkedin.com/feed/');
+    expect(canonicalJobUrl('no es un enlace')).toBe('no es un enlace');
   });
 });
