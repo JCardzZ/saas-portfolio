@@ -21,6 +21,10 @@ tags:
   - name: Admin - Projects CMS
   - name: Admin - Architecture C4 CMS
   - name: Admin - Technical Blog CMS
+  - name: Admin - Job Copilot
+    description: >-
+      Copiloto de búsqueda de empleo, privado del administrador. Las ofertas se pegan como texto:
+      el servidor no entra en ningún portal ni descarga la URL de origen (solo la guarda como enlace).
   - name: Admin - Media Demos CMS
   - name: Admin - Infrastructure & GitOps
   - name: Admin - Chaos Engineering & Resilience
@@ -504,6 +508,96 @@ paths:
                 $ref: '#/components/schemas/Article'
         '400':
           $ref: '#/components/responses/BadRequestError'
+
+  /admin/jobs:
+    get:
+      tags: [Admin - Job Copilot]
+      summary: List captured job offers, newest first
+      description: Ofertas capturadas por el administrador, de la más reciente a la más antigua.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Captured job offers with their fit evaluation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobOffer'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+    post:
+      tags: [Admin - Job Copilot]
+      summary: Capture a job offer and evaluate the fit against the career story
+      description: >-
+        Extrae los datos de la oferta pegada y la puntúa frente a la trayectoria (docs/career/CAREER_STORY.md)
+        con el motor de IA. La URL de origen no se descarga. Una oferta con el mismo texto que otra ya
+        capturada se rechaza con 400. Consume la cuota diaria del motor de IA (429 si se agota).
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobOfferCaptureRequest'
+      responses:
+        '201':
+          description: Offer captured and evaluated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOffer'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
+  /admin/jobs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, maxLength: 64 }
+    get:
+      tags: [Admin - Job Copilot]
+      summary: Get one captured job offer
+      description: Una oferta capturada, con su texto original y su evaluación.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: The job offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOffer'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    delete:
+      tags: [Admin - Job Copilot]
+      summary: Delete a captured job offer
+      description: Borra la oferta y su evaluación.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
   /admin/media/videos:
     post:
@@ -1880,6 +1974,75 @@ components:
         title: { type: string }
         slug: { type: string }
         contentMarkdown: { type: string }
+
+    JobOfferCaptureRequest:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+          minLength: 80
+          maxLength: 20000
+          description: Texto completo de la oferta, copiado del portal.
+        sourceUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Enlace a la oferta (http o https). Solo se guarda; el servidor no lo abre.
+
+    JobWorkMode:
+      type: string
+      enum: [REMOTE, HYBRID, ONSITE, UNKNOWN]
+
+    JobOfferStatus:
+      type: string
+      description: Estado de la postulación. En esta versión toda oferta nueva queda en NEW.
+      enum: [NEW, APPLIED, INTERVIEW, OFFER, DISCARDED]
+
+    JobFitVerdict:
+      type: string
+      description: Lectura de la puntuación (STRONG ≥ 80, GOOD ≥ 65, PARTIAL ≥ 45, WEAK por debajo).
+      enum: [STRONG, GOOD, PARTIAL, WEAK]
+
+    JobFit:
+      type: object
+      required: [score, verdict, summary, matched, gaps, redFlags]
+      properties:
+        score: { type: integer, minimum: 0, maximum: 100 }
+        verdict: { $ref: '#/components/schemas/JobFitVerdict' }
+        summary: { type: string, description: 'Por qué esa puntuación, en dos o tres frases.' }
+        matched:
+          type: array
+          description: Requisitos de la oferta que la trayectoria cubre.
+          items: { type: string }
+        gaps:
+          type: array
+          description: Requisitos que la trayectoria no muestra.
+          items: { type: string }
+        redFlags:
+          type: array
+          description: Avisos (presencialidad, idioma, salario, tipo de contrato…).
+          items: { type: string }
+
+    JobOffer:
+      type: object
+      required: [id, title, workMode, requirements, fit, status, description, createdAt]
+      properties:
+        id: { type: string }
+        sourceUrl: { type: string }
+        title: { type: string }
+        company: { type: string }
+        location: { type: string }
+        workMode: { $ref: '#/components/schemas/JobWorkMode' }
+        salary: { type: string, description: 'Tal como aparece en la oferta.' }
+        language: { type: string, description: 'Idioma de la oferta (ISO 639-1).' }
+        requirements:
+          type: array
+          items: { type: string }
+        fit: { $ref: '#/components/schemas/JobFit' }
+        status: { $ref: '#/components/schemas/JobOfferStatus' }
+        description: { type: string, description: 'Texto original de la oferta.' }
+        createdAt: { type: string, format: date-time }
 
     VideoMedia:
       type: object

@@ -107,6 +107,8 @@ class AccessRulesTest {
     @Test
     void theFirstMatchingRuleDecides() {
         // Leer las flags y cambiarlas son permisos distintos sobre la misma ruta.
+        assertThat(AccessRules.permissionFor(HttpMethod.GET, "/admin/jobs")).contains(Permission.JOBS_MANAGE);
+        assertThat(AccessRules.permissionFor(HttpMethod.DELETE, "/admin/jobs/abc")).contains(Permission.JOBS_MANAGE);
         assertThat(AccessRules.permissionFor(HttpMethod.GET, "/admin/features")).contains(Permission.FLAGS_READ);
         assertThat(AccessRules.permissionFor(HttpMethod.PUT, "/admin/features/x")).contains(Permission.FLAGS_WRITE);
         // Los proyectos del Estudio no son el CMS de diagramas, aunque compartan prefijo.

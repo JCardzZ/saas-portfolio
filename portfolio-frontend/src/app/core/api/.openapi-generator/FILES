@@ -5,6 +5,7 @@ api.module.ts
 api/adminArchitectureC4CMS.service.ts
 api/adminChaosEngineeringResilience.service.ts
 api/adminInfrastructureGitOps.service.ts
+api/adminJobCopilot.service.ts
 api/adminMediaDemosCMS.service.ts
 api/adminProjectsCMS.service.ts
 api/adminTechnicalBlogCMS.service.ts
@@ -52,6 +53,12 @@ model/featureFlagUpdate.ts
 model/fieldError.ts
 model/graphDiagnostic.ts
 model/ingressTrackingRequest.ts
+model/jobFit.ts
+model/jobFitVerdict.ts
+model/jobOffer.ts
+model/jobOfferCaptureRequest.ts
+model/jobOfferStatus.ts
+model/jobWorkMode.ts
 model/loginRequest.ts
 model/mcpStatus.ts
 model/mcpStatusLatency.ts

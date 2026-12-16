@@ -37,6 +37,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./features/features-page.component').then((m) => m.FeaturesPageComponent),
       },
       {
+        path: 'jobs',
+        canActivate: [permissionGuard('jobs:manage')],
+        loadComponent: () => import('./jobs/jobs-page.component').then((m) => m.JobsPageComponent),
+      },
+      {
         path: 'users',
         canActivate: [permissionGuard('users:manage')],
         loadComponent: () => import('./users/users-page.component').then((m) => m.UsersPageComponent),

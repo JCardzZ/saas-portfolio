@@ -3,6 +3,7 @@ package dev.portfolio.infrastructure.adapter.in.web;
 import com.jayway.jsonpath.JsonPath;
 import dev.portfolio.application.port.out.ArchitectureProjectRepositoryPort;
 import dev.portfolio.application.port.out.ArticleRepositoryPort;
+import dev.portfolio.application.port.out.JobOfferRepositoryPort;
 import dev.portfolio.application.port.out.CachePort;
 import dev.portfolio.application.port.out.CareerStoryPort;
 import dev.portfolio.application.port.out.CvRendererPort;
@@ -145,6 +146,9 @@ class AuthApiTest {
 
     @MockBean
     private ArticleRepositoryPort articleRepositoryPort;
+
+    @MockBean
+    private JobOfferRepositoryPort jobOfferRepositoryPort;
 
     @MockBean
     private VectorRepositoryPort vectorRepositoryPort;

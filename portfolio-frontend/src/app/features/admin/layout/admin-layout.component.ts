@@ -30,7 +30,7 @@ export class AdminLayoutComponent {
   readonly redesign = computed(() => this.flags.isEnabled('admin.redesign'));
   readonly meta = SECTION_META;
   /** Secciones agrupadas como en la barra lateral: contenido del sitio y plataforma. */
-  readonly groups = computed(() => (['Contenido', 'Plataforma'] as const)
+  readonly groups = computed(() => (['Contenido', 'Plataforma', 'Personal'] as const)
     .map((name) => ({ name, sections: this.sections().filter((section) => SECTION_META[section.path]?.group === name) }))
     .filter((group) => group.sections.length > 0));
   /** En pantallas estrechas la barra lateral es un cajón. */
