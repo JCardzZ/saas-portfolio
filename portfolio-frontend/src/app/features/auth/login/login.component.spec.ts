@@ -4,13 +4,20 @@ import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { permissionGuard } from '../../../core/guards/permission.guard';
-import { LoginComponent } from './login.component';
+import { runtimeConfig } from '../../../core/config/runtime-config';
+import { DEMO_LOGIN, LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
   let auth: jasmine.SpyObj<AuthService>;
   let navigate: jasmine.Spy;
+  // Salvo donde se diga, contra el backend real: el formulario empieza vacío.
+  const config = runtimeConfig as { mockMode: boolean };
+  const originalMockMode = config.mockMode;
+
+  afterEach(() => (config.mockMode = originalMockMode));
 
   beforeEach(() => {
+    config.mockMode = false;
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['login', 'loginUser', 'can']);
     auth.login.and.returnValue(of(undefined));
     auth.loginUser.and.returnValue(of(undefined));
@@ -32,6 +39,15 @@ describe('LoginComponent', () => {
 
   const tab = (element: HTMLElement, text: string) =>
     Array.from(element.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((candidate) => candidate.textContent!.trim() === text)!;
+
+  it('comes filled in on demo mode, where any data signs in, and empty against the real backend', () => {
+    expect(create().element.querySelector<HTMLInputElement>('#email')!.value).toBe('');
+
+    config.mockMode = true;
+    const { element } = create();
+    expect(element.querySelector<HTMLInputElement>('#email')!.value).toBe(DEMO_LOGIN.email);
+    expect(element.querySelector<HTMLInputElement>('#password')!.value).toBe(DEMO_LOGIN.password);
+  });
 
   it('signs a person in with e-mail and password by default', () => {
     const { fixture, element } = create();
