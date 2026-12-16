@@ -36,6 +36,7 @@ import dev.portfolio.application.port.in.SystemHealthUseCase;
 import dev.portfolio.application.port.in.TechnologyUseCase;
 import dev.portfolio.application.port.out.ArchitectureProjectRepositoryPort;
 import dev.portfolio.application.port.out.ArticleRepositoryPort;
+import dev.portfolio.application.port.out.JobBoardPort;
 import dev.portfolio.application.port.out.JobOfferRepositoryPort;
 import dev.portfolio.application.port.out.CachePort;
 import dev.portfolio.application.port.out.CareerStoryPort;
@@ -172,9 +173,9 @@ public class UseCaseConfig {
     /** Copiloto de empleo: comparte con el asistente la cuota diaria del motor de IA (capa gratuita). */
     @Bean
     public JobCopilotUseCase jobCopilotUseCase(JobOfferRepositoryPort jobOfferRepository, CareerStoryPort careerStory,
-                                               GeminiAiPort ai, RateLimiterPort rateLimiter,
+                                               GeminiAiPort ai, JobBoardPort jobBoard, RateLimiterPort rateLimiter,
                                                RateLimitProperties rateLimitProperties) {
-        return new JobCopilotService(jobOfferRepository, careerStory, ai, rateLimiter,
+        return new JobCopilotService(jobOfferRepository, careerStory, ai, jobBoard, rateLimiter,
                 rateLimitProperties.ragQueryGlobal().toPolicy(), Clock.systemUTC());
     }
 

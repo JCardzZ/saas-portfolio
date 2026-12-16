@@ -1,12 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 
 import { AdminJobCopilotService, JobFitVerdict, JobOffer, JobWorkMode } from '../../../core/api';
 import { describeHttpError } from '../../../core/errors/http-error';
 import { AlertComponent } from '../../../shared/ui/alert.component';
 import { SkeletonComponent } from '../../../shared/ui/skeleton.component';
+import { READABLE_BOARDS, readableBoard } from './job-boards';
 
 /** Lo mismo que valida el contrato (`JobOfferCaptureRequest`). */
 export const MIN_OFFER_LENGTH = 80;
@@ -32,6 +34,12 @@ export function canonicalJobUrl(raw: string): string {
   }
 }
 
+/** Hace falta el texto de la oferta, salvo que el enlace sea de un portal que el servidor sabe leer. */
+function textOrReadableLink(group: AbstractControl): ValidationErrors | null {
+  const description = String(group.get('description')?.value ?? '').trim();
+  return description || readableBoard(String(group.get('sourceUrl')?.value ?? '')) ? null : { needsText: true };
+}
+
 export const VERDICT_LABEL: Record<JobFitVerdict, string> = {
   STRONG: 'Encaje alto',
   GOOD: 'Buen encaje',
@@ -47,8 +55,9 @@ export const WORK_MODE_LABEL: Record<JobWorkMode, string> = {
 
 /**
  * Copiloto de empleo, fase 1: pegar una oferta, que la IA la evalúe frente a la trayectoria y
- * guardarla. Privado del administrador (permiso `jobs:manage`). El servidor no abre el enlace de
- * la oferta ni entra en ningún portal: solo trabaja con el texto pegado.
+ * guardarla. Privado del administrador (permiso `jobs:manage`). Con un enlace de Greenhouse, Lever
+ * o Ashby basta el enlace: el servidor lee la oferta de la API pública de ese portal. LinkedIn y el
+ * resto no se leen nunca: hace falta pegar el texto.
  */
 @Component({
   selector: 'app-jobs-page',
@@ -84,10 +93,17 @@ export class JobsPageComponent implements OnInit {
   readonly verdictLabel = VERDICT_LABEL;
   readonly workModeLabel = WORK_MODE_LABEL;
 
+  readonly boards = READABLE_BOARDS.join(', ');
   readonly form = inject(NonNullableFormBuilder).group({
-    description: ['', [Validators.required, Validators.minLength(MIN_OFFER_LENGTH), Validators.maxLength(MAX_OFFER_LENGTH)]],
+    description: ['', [Validators.minLength(MIN_OFFER_LENGTH), Validators.maxLength(MAX_OFFER_LENGTH)]],
     sourceUrl: ['', [Validators.pattern(HTTP_URL), Validators.maxLength(2048)]],
-  });
+  }, { validators: textOrReadableLink });
+  private readonly url = toSignal(this.form.controls.sourceUrl.valueChanges, { initialValue: '' });
+  private readonly text = toSignal(this.form.controls.description.valueChanges, { initialValue: '' });
+  /** El portal del enlace, si el servidor sabe leerlo. */
+  readonly board = computed(() => readableBoard(this.url()));
+  /** Sin texto y con un enlace legible, el botón lee la oferta del portal. */
+  readonly readsFromBoard = computed(() => !!this.board() && !this.text().trim());
   readonly offers = signal<JobOffer[]>([]);
   readonly loading = signal(false);
   readonly analysing = signal(false);
@@ -96,7 +112,7 @@ export class JobsPageComponent implements OnInit {
   readonly openId = signal<string | null>(null);
   readonly confirmingDelete = signal<string | null>(null);
   readonly deleting = signal<string | null>(null);
-  /** Se pegó un enlace donde va el texto: se pasa a su campo y se explica cómo copiar la oferta. */
+  /** Se pegó un enlace donde va el texto: se pasa a su campo y, si no se puede leer, se explica cómo copiar la oferta. */
   readonly pastedLink = signal(false);
   /** Las mejores primero; a igual puntuación, la más reciente. */
   readonly sorted = computed(() =>
@@ -134,7 +150,10 @@ export class JobsPageComponent implements OnInit {
     this.analysing.set(true);
     this.error.set(null);
     this.api
-      .adminJobsPost({ description: description.trim(), ...(sourceUrl.trim() ? { sourceUrl: sourceUrl.trim() } : {}) })
+      .adminJobsPost({
+        ...(description.trim() ? { description: description.trim() } : {}),
+        ...(sourceUrl.trim() ? { sourceUrl: sourceUrl.trim() } : {}),
+      })
       .pipe(finalize(() => this.analysing.set(false)))
       .subscribe({
         next: (offer) => {

@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { provideApi } from '../../../core/api';
 import { MOCK_LATENCY_MS, mockApiInterceptor, resetMockApi } from '../../../core/mock/mock-api.interceptor';
 import { analyse, verdict } from '../../../core/mock/mock-jobs';
+import { readableBoard } from './job-boards';
 import { JobsPageComponent, canonicalJobUrl } from './jobs-page.component';
 
 const OFFER = `Senior Backend Engineer (100 % remoto)
@@ -102,6 +103,31 @@ describe('copiloto de empleo (administración)', () => {
     expect(element.querySelector('[data-testid="job-link-hint"]')!.textContent).toContain('falta el texto de la oferta');
   }));
 
+  it('con un enlace de Greenhouse, Lever o Ashby el texto es opcional; en el modo demo lo dice en vez de inventar la oferta', fakeAsync(() => {
+    const { fixture, element } = open();
+    const link = element.querySelector<HTMLInputElement>('#job-url')!;
+    link.value = 'https://job-boards.greenhouse.io/gitlab/jobs/8955474002';
+    link.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-testid="job-board-readable"]')!.textContent).toContain('Greenhouse');
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="job-form"] button[type="submit"]')!;
+    expect(button.textContent).toContain('Leer y analizar oferta');
+
+    element.querySelector<HTMLFormElement>('[data-testid="job-form"]')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    tick(MOCK_LATENCY_MS);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('En el modo demo no se leen enlaces');
+  }));
+
+  it('un enlace de LinkedIn sin texto no se envía', fakeAsync(() => {
+    const { fixture, element } = open();
+    analyseOffer(fixture, '', 'https://www.linkedin.com/jobs/view/4500792686/');
+    expect(element.textContent).toContain('o un enlace de Greenhouse, Lever, Ashby');
+    expect(element.querySelector('[data-testid="job-board-readable"]')).toBeNull();
+  }));
+
   it('pide confirmación antes de borrar', fakeAsync(() => {
     const { fixture, element } = open();
     analyseOffer(fixture, OFFER);
@@ -138,5 +164,25 @@ describe('enlace de la oferta', () => {
     expect(canonicalJobUrl('https://empleos.ejemplo.com/oferta/77?ref=x')).toBe('https://empleos.ejemplo.com/oferta/77?ref=x');
     expect(canonicalJobUrl('https://www.linkedin.com/feed/')).toBe('https://www.linkedin.com/feed/');
     expect(canonicalJobUrl('no es un enlace')).toBe('no es un enlace');
+  });
+});
+
+describe('portales que se leen solos', () => {
+  it('reconoce las ofertas de Greenhouse, Lever y Ashby con las mismas reglas que el backend', () => {
+    const uuid = 'ad208490-4052-4f91-a57e-433f2d1e484b';
+    expect(readableBoard('https://job-boards.greenhouse.io/gitlab/jobs/8955474002')).toBe('Greenhouse');
+    expect(readableBoard(`https://jobs.lever.co/leverdemo/${uuid}/apply`)).toBe('Lever');
+    expect(readableBoard(`https://jobs.ashbyhq.com/Ashby/${uuid}`)).toBe('Ashby');
+    for (const other of [
+      'https://www.linkedin.com/jobs/view/4500792686/',
+      'https://boards.greenhouse.io.evil.com/gitlab/jobs/1',
+      'https://user@boards.greenhouse.io/gitlab/jobs/1',
+      'https://boards.greenhouse.io:8443/gitlab/jobs/1',
+      'https://boards.greenhouse.io/gitlab/jobs/abc',
+      'https://jobs.lever.co/leverdemo/no-uuid',
+      'no es un enlace',
+    ]) {
+      expect(readableBoard(other)).withContext(other).toBeNull();
+    }
   });
 });

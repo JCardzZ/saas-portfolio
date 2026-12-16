@@ -52,6 +52,10 @@ export function mockJobs(method: string, id: string | undefined, body: unknown):
 
 function capture(request: JobOfferCaptureRequest | null): { status: number; body?: unknown } {
   const description = (request?.description ?? '').trim();
+  if (!description && request?.sourceUrl) {
+    // Sin backend no hay quien lea el portal: no se inventa una oferta.
+    return problem(400, 'VALIDATION_ERROR', 'En el modo demo no se leen enlaces: pega el texto de la oferta');
+  }
   if (description.length < 80) {
     return problem(400, 'VALIDATION_ERROR', 'Pega el texto completo de la oferta (al menos 80 caracteres)');
   }

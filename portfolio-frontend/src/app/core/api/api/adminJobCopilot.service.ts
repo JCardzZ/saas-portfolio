@@ -217,7 +217,7 @@ export class AdminJobCopilotService extends BaseService {
 
     /**
      * Capture a job offer and evaluate the fit against the career story
-     * Extrae los datos de la oferta pegada y la puntúa frente a la trayectoria (docs/career/CAREER_STORY.md) con el motor de IA. La URL de origen no se descarga. Una oferta con el mismo texto que otra ya capturada se rechaza con 400. Consume la cuota diaria del motor de IA (429 si se agota).
+     * Extrae los datos de la oferta y la puntúa frente a la trayectoria (docs/career/CAREER_STORY.md) con el motor de IA. Sin texto, la oferta se lee de la API pública de su portal si el enlace es de Greenhouse, Lever o Ashby (404 si el portal ya no la publica, 503 si no responde); el servidor nunca llama a la dirección pegada, sino a la API del portal con la empresa y el id que reconoce en ella. Cualquier otro enlace (LinkedIn incluido) solo se guarda y exige el texto. Una oferta con el mismo texto que otra ya capturada se rechaza con 400. Consume la cuota diaria del motor de IA (429 si se agota).
      * @endpoint post /admin/jobs
      * @param jobOfferCaptureRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

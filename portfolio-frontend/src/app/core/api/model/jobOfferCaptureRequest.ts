@@ -9,13 +9,16 @@
  */
 
 
+/**
+ * Hace falta el texto de la oferta, o un enlace de Greenhouse, Lever o Ashby para leerla de su portal.
+ */
 export interface JobOfferCaptureRequest { 
     /**
-     * Texto completo de la oferta, copiado del portal.
+     * Texto completo de la oferta, copiado del portal. Opcional si el enlace es de un portal compatible.
      */
-    description: string;
+    description?: string;
     /**
-     * Enlace a la oferta (http o https). Solo se guarda; el servidor no lo abre.
+     * Enlace a la oferta (http o https). El servidor no lo abre: si es de Greenhouse, Lever o Ashby, lee la oferta de la API pública de ese portal; cualquier otro solo se guarda.
      */
     sourceUrl?: string;
 }

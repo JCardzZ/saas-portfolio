@@ -532,9 +532,12 @@ paths:
       tags: [Admin - Job Copilot]
       summary: Capture a job offer and evaluate the fit against the career story
       description: >-
-        Extrae los datos de la oferta pegada y la puntúa frente a la trayectoria (docs/career/CAREER_STORY.md)
-        con el motor de IA. La URL de origen no se descarga. Una oferta con el mismo texto que otra ya
-        capturada se rechaza con 400. Consume la cuota diaria del motor de IA (429 si se agota).
+        Extrae los datos de la oferta y la puntúa frente a la trayectoria (docs/career/CAREER_STORY.md)
+        con el motor de IA. Sin texto, la oferta se lee de la API pública de su portal si el enlace es de
+        Greenhouse, Lever o Ashby (404 si el portal ya no la publica, 503 si no responde); el servidor nunca
+        llama a la dirección pegada, sino a la API del portal con la empresa y el id que reconoce en ella.
+        Cualquier otro enlace (LinkedIn incluido) solo se guarda y exige el texto. Una oferta con el mismo
+        texto que otra ya capturada se rechaza con 400. Consume la cuota diaria del motor de IA (429 si se agota).
       security: [{ BearerAuth: [] }]
       requestBody:
         required: true
@@ -555,6 +558,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '429':
           $ref: '#/components/responses/RateLimitError'
         '503':
@@ -1977,18 +1982,20 @@ components:
 
     JobOfferCaptureRequest:
       type: object
-      required: [description]
+      description: Hace falta el texto de la oferta, o un enlace de Greenhouse, Lever o Ashby para leerla de su portal.
       properties:
         description:
           type: string
           minLength: 80
           maxLength: 20000
-          description: Texto completo de la oferta, copiado del portal.
+          description: Texto completo de la oferta, copiado del portal. Opcional si el enlace es de un portal compatible.
         sourceUrl:
           type: string
           format: uri
           maxLength: 2048
-          description: Enlace a la oferta (http o https). Solo se guarda; el servidor no lo abre.
+          description: >-
+            Enlace a la oferta (http o https). El servidor no lo abre: si es de Greenhouse, Lever o Ashby, lee la
+            oferta de la API pública de ese portal; cualquier otro solo se guarda.
 
     JobWorkMode:
       type: string

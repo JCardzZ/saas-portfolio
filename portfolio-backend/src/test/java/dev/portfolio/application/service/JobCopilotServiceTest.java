@@ -2,6 +2,7 @@ package dev.portfolio.application.service;
 
 import dev.portfolio.application.port.out.CareerStoryPort;
 import dev.portfolio.application.port.out.GeminiAiPort;
+import dev.portfolio.application.port.out.JobBoardPort;
 import dev.portfolio.application.port.out.JobOfferRepositoryPort;
 import dev.portfolio.application.port.out.RateLimiterPort;
 import dev.portfolio.domain.exception.AiServiceUnavailableException;
@@ -12,10 +13,13 @@ import dev.portfolio.domain.exception.SystemUnavailableException;
 import dev.portfolio.domain.model.CvLanguage;
 import dev.portfolio.domain.model.RateLimitDecision;
 import dev.portfolio.domain.model.RateLimitPolicy;
+import dev.portfolio.domain.model.jobs.JobBoard;
+import dev.portfolio.domain.model.jobs.JobBoardLink;
 import dev.portfolio.domain.model.jobs.JobFitVerdict;
 import dev.portfolio.domain.model.jobs.JobOfferAnalysisDomain;
 import dev.portfolio.domain.model.jobs.JobOfferDomain;
 import dev.portfolio.domain.model.jobs.JobOfferStatus;
+import dev.portfolio.domain.model.jobs.JobPostingDomain;
 import dev.portfolio.domain.model.jobs.JobWorkMode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,8 +57,9 @@ class JobCopilotServiceTest {
     private final CareerStoryPort careerStory = mock(CareerStoryPort.class);
     private final GeminiAiPort ai = mock(GeminiAiPort.class);
     private final RateLimiterPort rateLimiter = mock(RateLimiterPort.class);
+    private final JobBoardPort jobBoard = mock(JobBoardPort.class);
     private final JobCopilotService service =
-            new JobCopilotService(repository, careerStory, ai, rateLimiter, QUOTA, Clock.fixed(NOW, ZoneOffset.UTC));
+            new JobCopilotService(repository, careerStory, ai, jobBoard, rateLimiter, QUOTA, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void setUp() {
@@ -168,6 +173,37 @@ class JobCopilotServiceTest {
 
         assertThatThrownBy(() -> service.capture(OFFER, null)).isInstanceOf(SystemUnavailableException.class);
         verify(ai, never()).analyseJobOffer(anyString(), anyString());
+    }
+
+    @Test
+    void withoutTextItReadsTheOfferFromItsBoardThroughTheRecognisedLink() {
+        String link = "https://job-boards.greenhouse.io/gitlab/jobs/8955474002";
+        when(jobBoard.fetch(new JobBoardLink(JobBoard.GREENHOUSE, "gitlab", "8955474002"))).thenReturn(new JobPostingDomain(
+                "Backend Engineer", "GitLab", "Remote", List.of(), "Buscamos Java, Spring Boot, Kafka y APIs con OAuth2 para la plataforma."));
+        when(ai.analyseJobOffer(anyString(), anyString())).thenReturn(analysis(80));
+
+        JobOfferDomain offer = service.capture("  ", link);
+
+        assertThat(offer.description()).startsWith("Backend Engineer\nEmpresa: GitLab").contains("OAuth2");
+        assertThat(offer.sourceUrl()).isEqualTo(link);
+    }
+
+    @Test
+    void withoutTextALinkFromAnywhereElseAsksForTheTextWithoutCallingOut() {
+        assertThatThrownBy(() -> service.capture(null, "https://www.linkedin.com/jobs/view/4500792686/"))
+                .isInstanceOf(InvalidRequestException.class).hasMessageContaining("Greenhouse, Lever, Ashby").hasMessageContaining("pega el texto");
+        assertThatThrownBy(() -> service.capture("", null)).isInstanceOf(InvalidRequestException.class);
+        verify(jobBoard, never()).fetch(any());
+        verify(ai, never()).analyseJobOffer(anyString(), anyString());
+    }
+
+    @Test
+    void pastedTextWinsOverTheLinkAndTheBoardIsNotCalled() {
+        when(ai.analyseJobOffer(anyString(), anyString())).thenReturn(analysis(70));
+
+        service.capture(OFFER, "https://jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b");
+
+        verify(jobBoard, never()).fetch(any());
     }
 
     @Test

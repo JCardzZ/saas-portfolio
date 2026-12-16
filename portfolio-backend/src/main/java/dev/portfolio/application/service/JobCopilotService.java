@@ -3,6 +3,7 @@ package dev.portfolio.application.service;
 import dev.portfolio.application.port.in.JobCopilotUseCase;
 import dev.portfolio.application.port.out.CareerStoryPort;
 import dev.portfolio.application.port.out.GeminiAiPort;
+import dev.portfolio.application.port.out.JobBoardPort;
 import dev.portfolio.application.port.out.JobOfferRepositoryPort;
 import dev.portfolio.application.port.out.RateLimiterPort;
 import dev.portfolio.domain.exception.AiServiceUnavailableException;
@@ -13,6 +14,8 @@ import dev.portfolio.domain.exception.SystemUnavailableException;
 import dev.portfolio.domain.model.CvLanguage;
 import dev.portfolio.domain.model.RateLimitDecision;
 import dev.portfolio.domain.model.RateLimitPolicy;
+import dev.portfolio.domain.model.jobs.JobBoard;
+import dev.portfolio.domain.model.jobs.JobBoardLink;
 import dev.portfolio.domain.model.jobs.JobFitDomain;
 import dev.portfolio.domain.model.jobs.JobOfferAnalysisDomain;
 import dev.portfolio.domain.model.jobs.JobOfferDomain;
@@ -26,12 +29,15 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 /**
@@ -40,9 +46,12 @@ import java.util.regex.Pattern;
  * <p>
  * El texto de la oferta viene de un portal que no controlamos y lo que responde el modelo sale de
  * ese texto: los dos se tratan como datos. La entrada se acota antes de ir al modelo y de la
- * respuesta solo sobrevive lo que encaja en la forma, los tamaños y los rangos esperados. La URL de
- * origen solo se valida y se guarda: el servidor nunca la abre. Nada de esto se publica en la
- * telemetría (es pública) ni entra en el índice del asistente.
+ * respuesta solo sobrevive lo que encaja en la forma, los tamaños y los rangos esperados.
+ * <p>
+ * Sin texto, la oferta se lee de su portal solo si el enlace es de uno compatible ({@link JobBoard}):
+ * se reconoce la empresa y el id ({@link JobBoardLink}) y el adaptador llama a la API pública del
+ * portal, nunca a la dirección pegada. Cualquier otro enlace solo se guarda. Nada de esto se publica
+ * en la telemetría (es pública) ni entra en el índice del asistente.
  */
 public class JobCopilotService implements JobCopilotUseCase {
 
@@ -61,15 +70,17 @@ public class JobCopilotService implements JobCopilotUseCase {
     private final JobOfferRepositoryPort repository;
     private final CareerStoryPort careerStory;
     private final GeminiAiPort ai;
+    private final JobBoardPort jobBoard;
     private final RateLimiterPort rateLimiter;
     private final RateLimitPolicy quota;
     private final Clock clock;
 
     public JobCopilotService(JobOfferRepositoryPort repository, CareerStoryPort careerStory, GeminiAiPort ai,
-                             RateLimiterPort rateLimiter, RateLimitPolicy quota, Clock clock) {
+                             JobBoardPort jobBoard, RateLimiterPort rateLimiter, RateLimitPolicy quota, Clock clock) {
         this.repository = repository;
         this.careerStory = careerStory;
         this.ai = ai;
+        this.jobBoard = jobBoard;
         this.rateLimiter = rateLimiter;
         this.quota = quota;
         this.clock = clock;
@@ -77,14 +88,17 @@ public class JobCopilotService implements JobCopilotUseCase {
 
     @Override
     public JobOfferDomain capture(String description, String sourceUrl) {
+        String url = validUrl(sourceUrl);
         String offer = description == null ? "" : description.strip();
+        if (offer.isEmpty()) {
+            offer = readFromBoard(url);
+        }
         if (offer.length() < MIN_DESCRIPTION_LENGTH) {
             throw new InvalidRequestException("Pega el texto completo de la oferta (al menos %d caracteres)".formatted(MIN_DESCRIPTION_LENGTH));
         }
         if (offer.length() > MAX_DESCRIPTION_LENGTH) {
             throw new InvalidRequestException("La oferta no puede superar los %d caracteres".formatted(MAX_DESCRIPTION_LENGTH));
         }
-        String url = validUrl(sourceUrl);
         String hash = contentHash(offer);
         if (repository.existsByContentHash(hash)) {
             throw new InvalidRequestException("Esta oferta ya está capturada");
@@ -117,6 +131,25 @@ public class JobCopilotService implements JobCopilotUseCase {
         if (!repository.deleteById(id)) {
             throw new ResourceNotFoundException("Oferta", id);
         }
+    }
+
+    /** El texto de la oferta leído de su portal; si el enlace no es de uno compatible, se pide el texto. */
+    private String readFromBoard(String url) {
+        if (url == null) {
+            throw new InvalidRequestException("Pega el texto de la oferta o un enlace de %s".formatted(supportedBoards()));
+        }
+        Optional<JobBoardLink> link = JobBoardLink.parse(url);
+        if (link.isEmpty()) {
+            throw new InvalidRequestException(
+                    "Este enlace no se puede leer automáticamente (solo %s): pega el texto de la oferta".formatted(supportedBoards()));
+        }
+        String text = jobBoard.fetch(link.get()).asText();
+        // Una oferta muy larga se recorta: el modelo no necesita más y así cabe en el límite.
+        return text.substring(0, Math.min(text.length(), MAX_DESCRIPTION_LENGTH)).strip();
+    }
+
+    static String supportedBoards() {
+        return Arrays.stream(JobBoard.values()).map(JobBoard::displayName).collect(Collectors.joining(", "));
     }
 
     /**

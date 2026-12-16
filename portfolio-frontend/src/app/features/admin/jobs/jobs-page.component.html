@@ -3,7 +3,7 @@
     <h1 class="text-2xl font-semibold">Copiloto de empleo</h1>
     <p class="mt-1 max-w-3xl text-sm text-slate-600">
       Pega una oferta y la IA te dice cuánto encaja con tu trayectoria, qué cumples, qué te falta y qué avisos tiene.
-      Solo lo ves tú: el servidor no abre el enlace ni entra en LinkedIn ni en ningún portal.
+      Con un enlace de {{ boards }} basta el enlace. Solo lo ves tú, y el servidor nunca entra en LinkedIn.
     </p>
   </header>
 
@@ -17,20 +17,22 @@
       <label class="label" for="job-description">Texto de la oferta</label>
       <textarea id="job-description" class="input" rows="9" formControlName="description" [attr.maxlength]="maxLength" (input)="onDescriptionInput()"
         placeholder="Pega aquí el TEXTO de la oferta (no el enlace): puesto, empresa, requisitos, modalidad, salario…"></textarea>
-      @if (pastedLink()) {
+      @if (pastedLink() && !board()) {
         <div class="mt-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900" role="status" data-testid="job-link-hint">
-          <p class="font-medium">Ese es el enlace: lo he pasado a su campo. Ahora falta el texto de la oferta.</p>
+          <p class="font-medium">Ese es el enlace: lo he pasado a su campo. Este portal no se puede leer, así que falta el texto de la oferta.</p>
           <ol class="mt-1 list-decimal space-y-0.5 pl-5">
             <li>Abre la oferta en LinkedIn (o en la web donde esté).</li>
             <li>Selecciona el texto desde el título del puesto hasta el final de la descripción y cópialo (⌘C / Ctrl+C).</li>
             <li>Pégalo en este cuadro.</li>
           </ol>
-          <p class="mt-1 text-xs text-sky-800">El servidor no abre el enlace: LinkedIn exige iniciar sesión y prohíbe que un programa lea sus páginas.</p>
+          <p class="mt-1 text-xs text-sky-800">LinkedIn exige iniciar sesión y prohíbe que un programa lea sus páginas. Solo se leen solos los enlaces de {{ boards }}.</p>
         </div>
       }
       <div class="mt-1 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
-        @if (form.controls.description.touched && form.controls.description.invalid) {
-          <p class="field-error">Pega la oferta completa (al menos {{ minLength }} caracteres).</p>
+        @if (form.controls.description.touched && (form.controls.description.invalid || form.hasError('needsText'))) {
+          <p class="field-error">Pega la oferta completa (al menos {{ minLength }} caracteres) o un enlace de {{ boards }}.</p>
+        } @else if (readsFromBoard()) {
+          <span>Puedes dejarlo vacío: la oferta se lee de {{ board() }}.</span>
         } @else {
           <span>Cuanto más completa, mejor la evaluación.</span>
         }
@@ -40,13 +42,17 @@
     <div>
       <label class="label" for="job-url">Enlace a la oferta <span class="font-normal text-slate-500">(opcional)</span></label>
       <input id="job-url" class="input" type="url" inputmode="url" formControlName="sourceUrl" (blur)="tidyUrl()" placeholder="https://www.linkedin.com/jobs/view/…" />
-      <p class="mt-1 text-xs text-slate-500">Solo se guarda para volver a la oferta con «Abrir oferta»; no se lee.</p>
+      @if (board(); as name) {
+        <p class="mt-1 text-xs font-medium text-emerald-700" data-testid="job-board-readable">✓ Enlace de {{ name }}: la oferta se lee sola de su API pública.</p>
+      } @else {
+        <p class="mt-1 text-xs text-slate-500">Se leen solos los enlaces de {{ boards }}. Los demás (LinkedIn incluido) solo se guardan para «Abrir oferta»: pega también el texto.</p>
+      }
       @if (form.controls.sourceUrl.touched && form.controls.sourceUrl.invalid) {
         <p class="field-error">Debe ser una dirección http o https.</p>
       }
     </div>
     <div class="flex flex-wrap items-center gap-4">
-      <button type="submit" class="btn-primary" [disabled]="analysing()">{{ analysing() ? 'Analizando…' : 'Analizar oferta' }}</button>
+      <button type="submit" class="btn-primary" [disabled]="analysing()">{{ analysing() ? (readsFromBoard() ? 'Leyendo y analizando…' : 'Analizando…') : (readsFromBoard() ? 'Leer y analizar oferta' : 'Analizar oferta') }}</button>
       <p class="text-sm text-slate-500">Cada análisis gasta una consulta de la cuota diaria gratuita de la IA.</p>
     </div>
   </form>
