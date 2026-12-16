@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpHeaders, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import { mockJobs, resetMockJobs } from './mock-jobs';
 import { of, switchMap, throwError, timer } from 'rxjs';
 
 import { runtimeConfig } from '../config/runtime-config';
@@ -66,6 +67,11 @@ function route(method: string, path: string, body: unknown, lang: string | null 
   const [, scope, projectId] = /^\/(public|admin)\/architecture\/projects(?:\/([^/]+))?$/.exec(path) ?? [];
   if (scope) {
     return architectureProjects(method, scope, projectId, body as Record<string, unknown>);
+  }
+
+  const [, jobsPath, jobId] = /^\/admin\/(jobs)(?:\/([^/]+))?$/.exec(path) ?? [];
+  if (jobsPath) {
+    return mockJobs(method, jobId, body);
   }
 
   const [, userId] = /^\/admin\/users(?:\/([^/]+))?$/.exec(path) ?? [];
@@ -289,7 +295,7 @@ function setFlag(key: string, body: { enabled?: unknown } | null): MockResponse 
   return ok(flagDetails().find((flag) => flag.key === key));
 }
 
-const DEMO_PERMISSIONS = ['cms:read', 'cms:write', 'studio:write', 'profile:write', 'ai:reindex', 'flags:read', 'flags:write', 'analytics:read', 'infra:operate', 'users:manage'];
+const DEMO_PERMISSIONS = ['cms:read', 'cms:write', 'studio:write', 'profile:write', 'ai:reindex', 'flags:read', 'flags:write', 'analytics:read', 'infra:operate', 'users:manage', 'jobs:manage'];
 const DEMO_PROFILE: UserProfile = { subject: 'demo-admin', email: 'demo@example.com', displayName: 'Administrador de demostración', role: 'ADMIN', permissions: DEMO_PERMISSIONS };
 const describe = (codes: string[]) => codes.map((code) => ({ code, description: code }));
 const DEMO_ROLES: RoleDefinition[] = [
@@ -350,4 +356,5 @@ export function resetMockApi(): void {
   savedArchitectures = [];
   flagAudit = [];
   demoUsers = structuredClone(DEMO_USERS);
+  resetMockJobs();
 }

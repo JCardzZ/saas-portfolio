@@ -21,6 +21,13 @@ class RoleTest {
     }
 
     @Test
+    void onlyTheAdministratorUsesTheJobCopilot() {
+        // Ofertas y postulaciones son datos personales del administrador.
+        assertThat(Role.EDITOR.permissions()).doesNotContain(Permission.JOBS_MANAGE);
+        assertThat(Role.VIEWER.permissions()).doesNotContain(Permission.JOBS_MANAGE);
+    }
+
+    @Test
     void theViewerOnlyReads() {
         assertThat(Role.VIEWER.permissions()).allSatisfy(permission -> assertThat(permission.code()).endsWith(":read"));
         assertThat(Role.EDITOR.permissions()).containsAll(Role.VIEWER.permissions());

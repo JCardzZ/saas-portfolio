@@ -48,6 +48,8 @@ public final class AccessRules {
         var rules = new java.util.ArrayList<Rule>();
         rules.add(new Rule(null, "/admin/users/**", Permission.USERS_MANAGE));
         rules.add(new Rule(null, "/admin/roles", Permission.USERS_MANAGE));
+        // Postulaciones y datos personales del administrador: solo ADMIN tiene este permiso.
+        rules.add(new Rule(null, "/admin/jobs/**", Permission.JOBS_MANAGE));
         rules.add(new Rule(HttpMethod.GET, "/admin/features/**", Permission.FLAGS_READ));
         rules.add(new Rule(null, "/admin/features/**", Permission.FLAGS_WRITE));
         rules.add(new Rule(null, "/admin/architecture/projects/**", Permission.STUDIO_WRITE));

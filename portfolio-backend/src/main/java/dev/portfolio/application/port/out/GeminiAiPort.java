@@ -2,6 +2,7 @@ package dev.portfolio.application.port.out;
 
 import dev.portfolio.domain.model.ArchitectureAdviceDomain;
 import dev.portfolio.domain.model.EmbeddingDomain;
+import dev.portfolio.domain.model.jobs.JobOfferAnalysisDomain;
 
 import java.util.List;
 
@@ -28,4 +29,13 @@ public interface GeminiAiPort {
      * @return lo que haya respondido el modelo, SIN filtrar: quien lo llama debe sanearlo
      */
     ArchitectureAdviceDomain adviseArchitecture(String question, String topology, List<String> catalog, List<EmbeddingDomain> context);
+
+    /**
+     * Pide al modelo los datos de una oferta de empleo y cuánto encaja con una trayectoria.
+     *
+     * @param offer  el texto de la oferta, tal como se pegó
+     * @param career la trayectoria profesional en Markdown
+     * @return lo que haya respondido el modelo, SIN filtrar: quien lo llama debe sanearlo
+     */
+    JobOfferAnalysisDomain analyseJobOffer(String offer, String career);
 }

@@ -14,7 +14,8 @@ public enum Permission {
     FLAGS_WRITE("flags:write", "Encender y apagar feature flags"),
     ANALYTICS_READ("analytics:read", "Ver las visitas registradas"),
     INFRA_OPERATE("infra:operate", "Operar la infraestructura: despliegues, caché y pruebas de caos"),
-    USERS_MANAGE("users:manage", "Crear usuarios y cambiar su rol, su contraseña o su estado");
+    USERS_MANAGE("users:manage", "Crear usuarios y cambiar su rol, su contraseña o su estado"),
+    JOBS_MANAGE("jobs:manage", "Usar el copiloto de búsqueda de empleo (ofertas y postulaciones privadas)");
 
     private final String code;
     private final String description;

@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.portfolio.application.port.in.ArchitectureCopilotUseCase;
 import dev.portfolio.application.port.in.ArchitectureProjectUseCase;
 import dev.portfolio.application.port.in.ArticleUseCase;
+import dev.portfolio.application.port.in.JobCopilotUseCase;
 import dev.portfolio.application.port.in.TerraformUseCase;
 import dev.portfolio.application.port.in.AuthUseCase;
 import dev.portfolio.application.port.in.CareerUseCase;
@@ -35,6 +36,8 @@ import dev.portfolio.application.port.in.SystemHealthUseCase;
 import dev.portfolio.application.port.in.TechnologyUseCase;
 import dev.portfolio.application.port.out.ArchitectureProjectRepositoryPort;
 import dev.portfolio.application.port.out.ArticleRepositoryPort;
+import dev.portfolio.application.port.out.JobBoardPort;
+import dev.portfolio.application.port.out.JobOfferRepositoryPort;
 import dev.portfolio.application.port.out.CachePort;
 import dev.portfolio.application.port.out.CareerStoryPort;
 import dev.portfolio.application.port.out.ClientAuthenticatorPort;
@@ -53,6 +56,7 @@ import dev.portfolio.application.port.out.VectorRepositoryPort;
 import dev.portfolio.application.service.ArchitectureCopilotService;
 import dev.portfolio.application.service.ArchitectureProjectService;
 import dev.portfolio.application.service.ArticleService;
+import dev.portfolio.application.service.JobCopilotService;
 import dev.portfolio.application.service.TerraformService;
 import dev.portfolio.application.service.AuthService;
 import dev.portfolio.application.service.CareerService;
@@ -164,6 +168,15 @@ public class UseCaseConfig {
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudieron leer las reglas del grafo (" + GRAPH_RULES + ")", e);
         }
+    }
+
+    /** Copiloto de empleo: comparte con el asistente la cuota diaria del motor de IA (capa gratuita). */
+    @Bean
+    public JobCopilotUseCase jobCopilotUseCase(JobOfferRepositoryPort jobOfferRepository, CareerStoryPort careerStory,
+                                               GeminiAiPort ai, JobBoardPort jobBoard, RateLimiterPort rateLimiter,
+                                               RateLimitProperties rateLimitProperties) {
+        return new JobCopilotService(jobOfferRepository, careerStory, ai, jobBoard, rateLimiter,
+                rateLimitProperties.ragQueryGlobal().toPolicy(), Clock.systemUTC());
     }
 
     @Bean

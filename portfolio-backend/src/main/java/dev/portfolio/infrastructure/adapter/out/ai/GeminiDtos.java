@@ -65,6 +65,13 @@ final class GeminiDtos {
     record AdditionJson(String code, String name, String role, String connectFrom) {
     }
 
+    /** Forma del JSON que se le pide al modelo al analizar una oferta de empleo. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record JobOfferJson(String title, String company, String location, String workMode, String salary, String language,
+                        List<String> requirements, Integer score, String summary, List<String> matched, List<String> gaps,
+                        List<String> redFlags) {
+    }
+
     record GenerateRequest(Content systemInstruction, List<Content> contents, GenerationConfig generationConfig) {
     }
 
